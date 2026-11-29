@@ -1,0 +1,9 @@
+PCW01-01/stationary PCW01.Submain07.PTR | First crossing: +26 min | First matching trend: +10 min / TTL 14.67 min
+PCW01-02/stationary PCW01.Submain01.PTR | First crossing: +25 min | First matching trend: +10 min / TTL 13.83 min
+PCW01-03/stationary PCW01.Submain05.PTS | First crossing: none | First matching trend: none
+PCW01-04/stationary PCW01.Submain03.PTR | First crossing: none | First matching trend: none
+PCW02-01/stationary PCW02.Submain10.PTS | First crossing: +19 min | First matching trend: +10 min / TTL 7.17 min
+PCW01-01/cyclic PCW01.Submain07.PTR | First crossing: +27 min | First matching trend: +6 min / TTL 29.85 min
+PCW01-02/step_load PCW01.Submain01.PTR | First crossing: +25 min | First matching trend: +10 min / TTL 6.39 min
+PCW01-01/slow_load PCW01.Submain07.PTR | First crossing: +24 min | First matching trend: +7 min / TTL 17.02 min
+PCW02-02/stationary PCW02.Submain08.PTR | First crossing: +12 min | First matching trend: none
