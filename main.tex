@@ -140,7 +140,7 @@
 \newcommand{\EnglishThesisTitle}{Anomaly Detection and Early Warning for Time-Series Monitoring of Semiconductor Process Cooling Water Systems}
 \newcommand{\ThesisAdvisor}{吳宏達}
 \newcommand{\ThesisAuthor}{陳 宥興}
-\newcommand{\ThesisDate}{中華民國一百一十五年十一月}
+\newcommand{\ThesisDate}{中華民國一百一十五年十二月}
 % The outer cover and the Chinese title page share the template's type sizes and spacing.
 \newcommand{\ThesisTitlePage}{%
 \begin{titlepage}
@@ -172,7 +172,7 @@
 \ThesisTitlePage
 \thispagestyle{empty}\null\clearpage
 \ThesisTitlePage
-\DocumentSlot{picture/approval-signed.pdf}{口試審核頁（待置入正式簽署文件）}
+\DocumentSlot{picture/approval-f2-59.pdf}{口試審核頁}
 \DocumentSlot{picture/authorization-signed.pdf}{論文授權頁（待置入正式文件）}
 \clearpage
 \pagestyle{plain}
@@ -180,7 +180,7 @@
 \phantomsection\addcontentsline{toc}{section}{摘要}
 \begin{center}\Large\bfseries 摘要\end{center}
 
-本研究以晶圓廠製程冷卻水（Process Cooling Water，PCW）壓力為觀察對象，探討如何在固定警報動作前，辨認已形成的方向性偏移，以及估計壓力到達警報上限或下限的時間。壓力異動提供冷卻條件的查核線索，設備是否冷卻不足仍須結合流量、溫度及製程設備運轉資料確認。
+本研究探討晶圓廠製程冷卻水（Process Cooling Water，PCW）壓力在觸及固定警報上下限前，能否辨認變化方向並估計剩餘時間。壓力異動提供冷卻條件的查核線索，設備是否冷卻不足仍須結合流量、溫度及製程設備運轉資料確認。
 
 每支壓力傳送器每分鐘使用判定前 70 筆按分鐘彙整的壓力讀值分別判定兩項結果。偏移偵測比較最近 10 筆與之前 60 筆相對歷史中位數的同側比例及偏移量，另以最近三筆辨認短時變化。趨勢預測以普通最小平方法（Ordinary Least Squares，OLS）估計最近 10 筆的斜率，依方向計算到限時間，並要求有效同向比值達 2，且偏移量及預估時間符合設定。
 
@@ -679,12 +679,12 @@ $L_i$ 為實際提前時間，$e_i$ 為有號估計誤差，兩者以分鐘表�
 不同側的測點出現在各種實驗條件，是依抽樣及後續分配所形成。正式比較旨在查核同一套模型遇到不同壓力傳送器壓力設定與不同背景時的反應。分層包含所有八套迴路，尚不足以從此次配置單獨推論供水側或回水側的長期效能，因為不同測點也可能具有不同的方向、壓力設定和事件時間。
 
 \subsubsection{漸進上偏與下偏的結果}
-圖~\ref{fig:gradual} 來自 Web SCADA 歷史趨勢圖（Trend Chart）。上、下圖使用同一批正式模擬的逐分鐘輸出，橫軸為事件後相對分鐘，縱軸為壓力（bar）。紅色點表示同向偏移，綠色垂直線為首次同向趨勢預警，紫色垂直線為首次實際到限。固定警報上、下限以水平線呈現。PCW01-01 在第 10 分鐘預警，估計剩餘 14.67 分鐘，實際在第 26 分鐘到限。PCW01-02 也在第 10 分鐘預警，估計 13.83 分鐘，實際在第 25 分鐘到限。
+圖~\ref{fig:gradual} 來自 Web SCADA 歷史趨勢圖（Trend Chart）。上、下圖使用同一批正式模擬的逐分鐘輸出，橫軸為事件後相對分鐘，縱軸為壓力（bar）。以逐分鐘點標記同向偏移。垂直標線依圖例分別標出首次同向趨勢預警與首次實際到限，橫向距離為實際提前時間。固定警報上、下限以水平線呈現。PCW01-01 在第 10 分鐘預警，估計剩餘 14.67 分鐘，實際在第 26 分鐘到限。PCW01-02 也在第 10 分鐘預警，估計 13.83 分鐘，實際在第 25 分鐘到限。
 
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth]{trend-gradual_up.png}\par\medskip
 \includegraphics[width=\textwidth]{trend-gradual_down.png}
-\caption{Web SCADA 歷史趨勢圖：正式模擬實驗的漸進上偏與下偏}\label{fig:gradual}
+\caption{漸進上偏與下偏的 Web SCADA 歷史趨勢與首次到限}\label{fig:gradual}
 \end{figure}
 
 \subsubsection{界限內突發上偏與下偏}
@@ -705,7 +705,7 @@ $L_i$ 為實際提前時間，$e_i$ 為有號估計誤差，兩者以分鐘表�
 
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth]{drift-delay.png}
-\caption{各類事件從起點計算的累積同向偏移命中比例}\label{fig:delay}
+\caption{由事件起點計算的累積同向偏移命中比例（每類 64 件）}\label{fig:delay}
 \end{figure}
 圖~\ref{fig:delay} 的每條線均按 64 件同類事件計算，包含未命中的事件。突發線隨三至五分鐘的評估區間很快定型，終點為 56／64。漸進線的上升分散於較長時間，其終點為 64／64。此圖主要描述偏移何時發出，趨勢的實際提前時間以後續到限另行計算。
 
@@ -747,7 +747,7 @@ $L_i$ 為實際提前時間，$e_i$ 為有號估計誤差，兩者以分鐘表�
 
 \subsubsection{將估計時間與實際時間配對}
 \begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{paired-time.png}
-\caption{共同命中案例的首次估計與實際提前時間}\label{fig:paired-time}\end{figure}
+\caption{共同命中 50 件的首次估計與實際提前時間（分鐘）}\label{fig:paired-time}\end{figure}
 圖~\ref{fig:paired-time} 中，點的位置使用各方法各自首次同向預警時刻。兩種方法可在同一案件的不同分鐘先輸出，故配對單位為案件，不需固定兩方法在同一分鐘預警。黑線表示估計值與實際值相等，線下點表示估計時間較短，線上點表示估計時間較長。表~\ref{tab:paired} 的統計值由同一批事件的有號誤差及絕對誤差得到。此圖提供逐點判讀誤差方向的方式，表格提供分組摘要。
 
 \begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{trend-by-profile.png}

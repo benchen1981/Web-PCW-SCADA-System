@@ -1,15 +1,19 @@
 """128 deterministic pressure experiments across four background conditions."""
+import csv
 import math
 import random
-from statistics import median, mean
+import sys
+from pathlib import Path
+from statistics import mean, median
 
-from run_crossing_validation import save_csv, OUT as CROSSING_OUT
-from run_sampled_112_validation import (
-    EVENT_START, EngineParams, WindowPoint, build_cases, build_topology, evaluate_window,
-)
-import run_crossing_validation
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "system" / "backend"))
 
-OUT = CROSSING_OUT.parent / "balanced_32_replay"
+from app.config.topology import build_topology
+from app.engine.drift_forecast import EngineParams, WindowPoint, evaluate_window
+
+EVENT_START = 90
+OUT = ROOT / "evidence" / "balanced_32_replay"
 PROFILES = ("stationary", "cyclic", "step_load", "slow_load")
 METHODS = {
     "drift": ("proposed", "median_shift", "fixed_limit"),
@@ -100,9 +104,15 @@ def score(rows, model, method):
                 lead=lead, error=first[2] - lead if lead is not None else None)
 
 
+def save_csv(name, rows):
+    with (OUT / name).open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
-    OUT.mkdir(exist_ok=True)
-    run_crossing_validation.OUT = OUT
+    OUT.mkdir(parents=True, exist_ok=True)
     pts = [s for s in build_topology()[2] if s.measurement_type == "PRESSURE"]
     cases = []
     for system in sorted({p.system_id for p in pts}):

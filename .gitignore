@@ -16,3 +16,6 @@ dist/
 *.toc
 *.xdv
 main.log
+
+.venv/
+system/backend/data/

@@ -62,6 +62,7 @@ const TopNavigation = () => {
     { path: '/settings', label: '7. Prediction Tuning' },
     { path: '/modbus', label: '8. Modbus Simulator' },
     { path: '/model-info', label: '9. Prediction Model Info' },
+    { path: '/experiment-archive', label: '10. Experiment Archive' },
   ];
 
   const modeBadge =
@@ -126,6 +127,7 @@ export default function App() {
             <Route path="/submain/:systemId" element={<LiveSensors />} />
             <Route path="/sensors" element={<LiveSensors />} />
             <Route path="/historian" element={EXPERIMENT_ARCHIVE ? <ExperimentHistorian /> : <HistorianTrend />} />
+            <Route path="/experiment-archive" element={<ExperimentHistorian />} />
             <Route path="/live-trend" element={<LiveTrend />} />
             <Route path="/alarms" element={<ActiveAlarms />} />
             <Route path="/t30" element={<PredictionT30 />} />

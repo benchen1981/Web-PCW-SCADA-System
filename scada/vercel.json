@@ -4,6 +4,6 @@
   "outputDirectory": "dist",
   "routes": [
     { "handle": "filesystem" },
-    { "src": "/(submain/[^/]+|sensors|historian|live-trend|alarms|t30|modbus|model-info|settings)/?", "dest": "/index.html" }
+    { "src": "/(submain/[^/]+|sensors|historian|experiment-archive|live-trend|alarms|t30|modbus|model-info|settings)/?", "dest": "/index.html" }
   ]
 }
