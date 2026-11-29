@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "/(submain/[^/]+|sensors|historian|live-trend|alarms|t30|modbus|model-info|settings)/?", "dest": "/index.html" }
+  ]
+}
