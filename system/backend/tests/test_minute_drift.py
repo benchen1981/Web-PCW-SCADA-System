@@ -6,7 +6,7 @@ from app.database.sqlite_repo import SqliteRepository
 from app.engine.drift_forecast import WindowPoint
 from app.engine.minute_drift import MODEL_VERSION, evaluate_minute_drift
 from app.historian.store import HistorianStore
-from app.simulator.engine import qualified_minute_mean
+from app.simulator.engine import qualified_minute_median
 
 
 def make_window(x1: int, y: int):
@@ -20,10 +20,10 @@ def make_window(x1: int, y: int):
 
 
 class MinuteDriftTests(unittest.TestCase):
-    def test_minute_aggregation_uses_mean_and_fifty_percent_good_rule(self):
+    def test_minute_aggregation_uses_median_and_fifty_percent_good_rule(self):
         values = [10.0] * 29 + [40.0]
-        self.assertEqual(qualified_minute_mean(values, 60), 11.0)
-        self.assertIsNone(qualified_minute_mean(values[:-1], 60))
+        self.assertEqual(qualified_minute_median(values, 60), 10.0)
+        self.assertIsNone(qualified_minute_median(values[:-1], 60))
 
     def test_boundaries_are_inclusive_and_hihi_is_first(self):
         self.assertEqual(evaluate_minute_drift(make_window(13, 4)).level, "NONE")

@@ -11,11 +11,13 @@ class TestMinuteBoundary(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             runtime = ScadaRuntime(Path(folder) / "boundary.db")
             runtime._current_minute = 2
-            runtime._sample_tag = lambda cfg, previous, stamp: (float(stamp // 60000), "GOOD")
+            runtime._sample_tag = lambda cfg, previous, stamp: (80.0 if stamp == 179000 else float(stamp // 60000), "GOOD")
             recorded = []
             runtime.repo.insert_historian_batch = recorded.extend
             runtime.evaluate_predictions = lambda *args, **kwargs: None
 
+            runtime.process_tick(177000)
+            runtime.process_tick(178000)
             runtime.process_tick(179000)
             runtime.process_tick(180000)
             runtime.process_tick(240000)

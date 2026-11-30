@@ -13,7 +13,7 @@ python3 experiments/check_warning_time_candidate.py
 PYTHONPATH=system/backend python3 -m unittest discover -s system/backend/tests
 ```
 
-正式實驗為 32 支測點乘以四種背景，共 128 次。另批補充實驗比較最短估計時間 5 與 4 分鐘，正式參數維持 5 分鐘。正式資料通過三份 CSV 的 SHA-256 核對，22 項測試通過。
+正式實驗為 32 支壓力傳送器乘以四組實驗，共 128 次。另批補充實驗比較最短估計時間 5 與 4 分鐘，正式參數維持 5 分鐘。正式資料通過三份 CSV 的 SHA-256 核對，22 項測試通過。
 
 ## Web SCADA
 

@@ -68,11 +68,11 @@ class MinuteAccumulator:
     last_quality: SensorQuality = "GOOD"
 
 
-def qualified_minute_mean(values: List[float], total_samples: int, minimum_good_ratio: float = 0.5) -> Optional[float]:
-    """Return the completed-minute arithmetic mean when GOOD ratio is sufficient."""
+def qualified_minute_median(values: List[float], total_samples: int, minimum_good_ratio: float = 0.5) -> Optional[float]:
+    """Return the completed-minute median when GOOD ratio is sufficient."""
     if total_samples <= 0 or len(values) / total_samples < minimum_good_ratio:
         return None
-    return float(statistics.mean(values))
+    return float(statistics.median(values))
 
 
 class ScadaRuntime:
@@ -292,7 +292,7 @@ class ScadaRuntime:
                 for d in self.sensor_defs:
                     acc = completed_acc.get(d.tag_id)
                     s = self.sensors[d.tag_id]
-                    minute_value = qualified_minute_mean(acc.good_values, acc.total, minimum_ratio) if acc is not None else None
+                    minute_value = qualified_minute_median(acc.good_values, acc.total, minimum_ratio) if acc is not None else None
                     complete = minute_value is not None
                     last_quality = acc.last_quality if acc is not None else "BAD"
                     q_min: SensorQuality = "GOOD" if complete else ("COMM_LOSS" if last_quality == "COMM_LOSS" else "BAD")

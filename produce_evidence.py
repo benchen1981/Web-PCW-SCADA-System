@@ -115,7 +115,7 @@ def delay():
         txt(d,(x(i),bottom+18),i,25,anchor='ma')
     txt(d,(left,24),'累積同向偏移命中比例（%）',28)
     txt(d,(right,bottom+58),'事件開始後經過時間（min）',28,anchor='ra')
-    for kind,co,label in [('gradual',BLUE,'漸進到限'),('sudden',ORANGE,'界限內突發')]:
+    for kind,co,label in [('gradual',BLUE,'漸進到限'),('sudden',ORANGE,'未到限的短時間偏移')]:
         delays=[]
         for rs in minutes.values():
             if rs[0]['condition'] != kind: continue
@@ -143,7 +143,7 @@ table('performance','相同評估區間下的事件級比較',['任務','方法'
     ['偏移' if g['model']=='drift' else '趨勢',names[g['method']],g['tp'],g['fp'],g['fn'],*[pct(g[k]) for k in ('precision','recall','f1')]] for g in all_groups])
 def count(pr,condition,model,col):
     return sum(int(r[col]) for r in outcomes if (r['profile'],r['condition'],r['model'],r['method'],r['interval'])==(pr,condition,model,'proposed','event'))
-table('profiles','各背景條件的同向輸出與界限內趨勢輸出',['背景','漸進偏移','突發偏移','漸進趨勢','突發趨勢'],[
+table('profiles','各組實驗的同向輸出與界限內趨勢輸出',['實驗組別','漸進偏移','短時間偏移','漸進趨勢','短時間偏移的趨勢輸出'],[
     [name,*[f'{count(pr,c,m,v)}/16' for c,m,v in [('gradual','drift','tp'),('sudden','drift','tp'),('gradual','trend','tp'),('sudden','trend','fp')]]] for pr,name in profiles.items()])
 matched={(r['case_id'],r['profile']):r for r in outcomes if r['model']=='trend' and r['method']=='proposed' and r['tp']=='1'}
 ols={(r['case_id'],r['profile']):r for r in outcomes if r['model']=='trend' and r['method']=='ols' and r['tp']=='1'}
@@ -151,7 +151,7 @@ def stats(pr=None):
     keys=[k for k in matched if pr is None or pr==k[1]]
     vals=[float(matched[k]['error']) for k in keys]
     return [len(keys),f'{median(float(matched[k]["lead"]) for k in keys):.2f}',f'{mean(vals):.2f}',f'{mean(map(abs,vals)):.2f}',f'{mean(abs(float(ols[k]["error"])) for k in keys):.2f}']
-table('paired','同一批命中事件的時間比較（min）',['背景','件數','提前中位數','有號誤差均值','本研究 MAE','對照 MAE'],[
+table('paired','同一批命中事件的時間比較（min）',['實驗組別','件數','提前中位數','有號誤差均值','本研究 MAE','對照 MAE'],[
     *[[name,*stats(pr)] for pr,name in profiles.items()],['合計',*stats()]])
 samples=[]
 for pr in profiles:
@@ -162,7 +162,7 @@ for pr in profiles:
             lead=float(r['lead'])
             samples.append([k[0],profiles[pr],dr,f'{lead:.0f}',f'{lead+float(r["error"]):.2f}',f'{float(r["error"]):.2f}'])
 assert len(samples)<=16
-table('cases','背景與方向分層的十六件預警查核（min）',['案例','背景','方向','提前','估計','有號誤差'],samples)
+table('cases','實驗組別與方向分層的十六件預警查核（min）',['事件','實驗組別','方向','提前','估計','有號誤差'],samples)
 
 misses=[]
 for r in outcomes:
@@ -175,8 +175,8 @@ for r in outcomes:
     misses.append([r['case_id'],profiles[r['profile']],ev[0]['expected'],crosses-int(ev[0]['minute']),
                    sum(v['reason']=='SAME_DIRECTION_N_REQUIRED' for v in ev),
                    sum(v['reason']=='TTL_OUT_OF_RANGE' for v in ev)])
-table('misses','十四件未命中事件及到限前原因出現的分鐘數',['案例','背景','限值','到限時刻','同向比值不足','到限時間不符'],misses)
-table('loops','按迴路分層的事件結果',['PCW','漸進偏移','突發偏移','漸進趨勢','突發趨勢'],[
+table('misses','十四件未命中事件及到限前原因出現的分鐘數',['事件','實驗組別','限值','到限時刻','同向比值不足','到限時間不符'],misses)
+table('loops','按迴路分層的事件結果',['PCW','漸進偏移','短時間偏移','漸進趨勢','短時間偏移的趨勢輸出'],[
     [loop,*[f"{sum(int(r[v]) for r in outcomes if (r['pcw'],r['condition'],r['model'],r['method'],r['interval'])==(loop,c,m,'proposed','event'))}/8" for c,m,v in [('gradual','drift','tp'),('sudden','drift','tp'),('gradual','trend','tp'),('sudden','trend','fp')]]]
     for loop in sorted({r['pcw'] for r in outcomes})])
 drcols=[]
@@ -184,7 +184,7 @@ for dr in ('HI','LO'):
     for c in ('gradual','sudden'):
         keys={k for k,v in minutes.items() if v[0]['expected']==dr and v[0]['condition']==c}
         selected=[r for r in outcomes if (r['case_id'],r['profile']) in keys and r['interval']=='event' and r['method']=='proposed']
-        drcols.append([dr,'漸進到限' if c=='gradual' else '界限內突發',len(keys),sum(int(r['tp']) for r in selected if r['model']=='drift'),sum(int(r['tp'] if c=='gradual' else r['fp']) for r in selected if r['model']=='trend')])
+        drcols.append([dr,'漸進到限' if c=='gradual' else '未到限的短時間偏移',len(keys),sum(int(r['tp']) for r in selected if r['model']=='drift'),sum(int(r['tp'] if c=='gradual' else r['fp']) for r in selected if r['model']=='trend')])
 table('directions','依事件方向統計兩項判定',['方向','條件','事件數','同向偏移','趨勢輸出'],drcols)
 
 im,d=canvas(1490,670)
@@ -201,7 +201,7 @@ for i,(pr,name) in enumerate(profiles.items()):
     d.rectangle((x-45,y,x+45,bottom),fill=BLUE)
     txt(d,(x,y-39),f'{hits}/16',26,BLUE,'ma')
     txt(d,(x,bottom+23),name,26,anchor='ma')
-txt(d,(right,bottom+65),'背景條件',27,anchor='ra')
+txt(d,(right,bottom+65),'實驗條件',27,anchor='ra')
 save(im,'trend-by-profile')
 
 im,d=canvas(1500,800)
@@ -239,7 +239,7 @@ def delay_for(key, field):
 
 table('delay-summary','偏移偵測延遲及未命中（僅命中者計算時間）',['條件','方法','命中','未命中','最短','中位數','最長'],[
     [title,n,len(hits),64-len(hits),min(hits),f'{median(hits):.1f}',max(hits)]
-    for cat,title in [('gradual','漸進到限'),('sudden','界限內突發')]
+    for cat,title in [('gradual','漸進到限'),('sudden','未到限的短時間偏移')]
     for field,n in [('drift_proposed','本研究'),('drift_median','中位數偏移量')]
     if (hits:=[v for k,rs in minutes.items() if rs[0]['condition']==cat if (v:=delay_for(k,field)) is not None])])
 table('cross-time','按事件至首次到限的時間分層（min）',['時間','事件數','本研究命中','對照命中','本研究提前中位數'],[
@@ -249,7 +249,7 @@ table('cross-time','按事件至首次到限的時間分層（min）',['時間',
     if (keys:={k for k,rs in minutes.items() if rs[0]['condition']=='gradual'
                 and start<=int(rs[0]['crossing'])-int(event_rows(k)[0]['minute'])<=end})
     if (hit:=[k for k in keys if k in matched]) is not None])
-table('trend-dir-profile','各背景、警報方向及趨勢預警情形',['背景','方向','漸進到限','同向命中','未命中','突發有輸出'],[
+table('trend-dir-profile','各組實驗、警報方向及趨勢預警情形',['實驗組別','方向','漸進到限','同向命中','未命中','短時間偏移有輸出'],[
     [label,direction,8,hits,8-hits,negative]
     for pr,label in profiles.items() for direction in ('HI','LO')
     if (keys:={k for k,rs in minutes.items() if k[1]==pr and rs[0]['expected']==direction})
@@ -260,7 +260,7 @@ def agreement(condition):
     pairs=[(delay_for(k,'drift_proposed') is not None,delay_for(k,'drift_median') is not None) for k in keys]
     return [pairs.count((True,True)),pairs.count((True,False)),pairs.count((False,True)),pairs.count((False,False))]
 table('agreement','相同事件的偏移命中交叉結果',['條件','均命中','僅本研究','僅中位數偏移量','均未命中'],[
-    [name,*agreement(c)] for c,name in [('gradual','漸進到限'),('sudden','界限內突發')]])
+    [name,*agreement(c)] for c,name in [('gradual','漸進到限'),('sudden','未到限的短時間偏移')]])
 key=('PCW01-01','stationary')
 r=next(r for r in event_rows(key) if r['trend_proposed'] and r['proposed_direction']==r['expected'])
 last=int(r['minute'])
@@ -286,7 +286,7 @@ reason_text={
     'FITTED_START_AT_LIMIT':'原點估計已到限',
     'SHIFT_MAGNITUDE_REQUIRED':'偏移量不足',
 }
-table('miss-sequence','固定壓力案例 PCW02-02 的到限前判定',['事件後分鐘','壓力（bar）','對照估計（min）','模型原因'],[
+table('miss-sequence','固定壓力事件 PCW02-02 的到限前判定',['事件後分鐘','壓力（bar）','對照估計（min）','模型原因'],[
     [i,f'{float(r["pressure"]):.4f}',f'{float(r["trend_ols"]):.2f}' if r['trend_ols'] else '—',reason_text.get(r['reason'],r['reason'].replace('_',' '))]
     for i,r in enumerate(miss_ev)])
 
@@ -307,7 +307,7 @@ def window_diagram():
     save(im,'window')
 def data_diagram():
     im,d=canvas(1500,600)
-    labels=[('秒級壓力與品質','模擬器／或現場量測'),('完成分鐘彙整','紀錄時間與資料品質'),('Historian','讀取該測點的歷史資料'),('分鐘判定','分別保存偏移與趨勢'),('SCADA','查詢量測、事件及狀態')]
+    labels=[('每秒取得的壓力與品質','模擬器／或現場量測'),('完成分鐘彙整','紀錄時間與資料品質'),('Historian','讀取該壓力傳送器的歷史資料'),('分鐘判定','分別保存偏移與趨勢'),('SCADA','查詢量測、事件及狀態')]
     for i,(title,sub) in enumerate(labels):
         x=35+(i%3)*505
         if i>=3: x=1080-(i-3)*505
@@ -337,8 +337,8 @@ for k in sorted({a for a,b in minutes}):
     r=minutes[k,'stationary'][0]
     tag_rows.append([k,r['pt'].split('.',1)[1],r['profile'],r['condition'],r['expected']])
 for i in range(2):
-    table(f'pt-sample-{i+1}',f'正式入選測點及固定事件方向（第 {i+1} 組）',['案例','壓力傳送器編號','條件','方向'],[
-        [a,b,'漸進到限' if d=='gradual' else '界限內突發',e] for a,b,c,d,e in tag_rows[i*16:(i+1)*16]])
+    table(f'pt-sample-{i+1}',f'正式入選壓力傳送器及固定事件方向（第 {i+1} 組）',['事件','壓力傳送器編號','條件','方向'],[
+        [a,b,'漸進到限' if d=='gradual' else '未到限的短時間偏移',e] for a,b,c,d,e in tag_rows[i*16:(i+1)*16]])
 
 def flow(name, columns):
     im,d=canvas(1550,640)
@@ -378,7 +378,7 @@ for key,rs in minutes.items():
     if hit:
         unnecessary.append([key[0],profiles[key[1]],hit['proposed_direction'],
                             int(hit['minute'])-int(ev[0]['minute']),f'{float(hit["trend_proposed"]):.2f}'])
-table('unexpected','未到限突發事件的首次趨勢輸出',['案例','背景','預警方向','事件後分鐘','預估到限（min）'],unnecessary)
+table('unexpected','未到限短時間偏移事件的首次趨勢輸出',['事件','實驗組別','預警方向','事件後分鐘','預估到限（min）'],unnecessary)
 
 import sys
 sys.path.insert(0, str(ROOT / "experiments"))
@@ -447,7 +447,7 @@ save(im,'scada-path')
 
 im,d=canvas(1550,650)
 for i,(title,lines) in enumerate([
-    ('抽樣與設定',('八套迴路各抽四支','四組條件共 128 次')),
+    ('抽樣與設定',('八套迴路各抽四支','四組實驗共 128 次')),
     ('逐分鐘執行',('只讀取判定前資料','各自保存兩項結果')),
     ('事後核對',('事件起點與首次輸出','後續量測確認是否到限')),
 ]):
@@ -470,8 +470,8 @@ relative=int(observed["minute"])-event_index
 cross=int(observed["crossing"])-event_index
 for index,(title,lines) in enumerate([
     ('逐分鐘紀錄', (f'首次同向預警：第 {relative} 分鐘',f'估計剩餘時間：{float(observed["trend_proposed"]):.2f} 分鐘')),
-    ('逐案計算', (f'實際到限：第 {cross} 分鐘',f'實際提前：{float(record["lead"]):.0f} 分鐘')),
-    ('SCADA 趨勢畫面', ('選擇 PCW01-01', '背景選擇固定壓力')),
+    ('各次實驗的時間計算', (f'實際到限：第 {cross} 分鐘',f'實際提前：{float(record["lead"]):.0f} 分鐘')),
+    ('SCADA 趨勢畫面', ('選擇 PCW01-01', '實驗組別選擇固定壓力')),
 ]):
     x=42+465*index
     d.rounded_rectangle((x,122,x+398,380),radius=16,outline=BLUE,width=3,fill='#eff5f8')

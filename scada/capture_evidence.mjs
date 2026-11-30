@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer';
 const source = resolve('dist');
 const archive = JSON.parse(await readFile(resolve(source, 'experiment-archive.json'), 'utf8'));
 const known = new Map([
-  ['/historian', ['index.html', 'text/html']],
+  ['/experiment-archive', ['index.html', 'text/html']],
   ['/experiment-archive.json', ['experiment-archive.json', 'application/json']],
 ]);
 for (const name of await readdir(resolve(source, 'assets'))) {
@@ -29,7 +29,7 @@ try {
   await page.setViewport({ width: 1380, height: 810, deviceScaleFactor: 1.5 });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${server.address().port}/historian`, { waitUntil: 'networkidle0' });
+  await page.goto(`http://127.0.0.1:${server.address().port}/experiment-archive`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('#experiment-case');
   const figures = process.argv[2];
   const actual = await page.$eval('#experiment-case', select => select.options.length);
@@ -54,11 +54,11 @@ try {
     await page.select('#experiment-case', key);
     await page.waitForSelector('.recharts-line-curve');
     const screen = await page.$eval('.scada-workspace', node => node.innerText);
-    const outcome = item.crossing === null ? 'First crossing: none' : `First crossing: +${item.crossing} min`;
+    const outcome = item.crossing === null ? '首次到限： none' : `首次到限： +${item.crossing} min`;
     const first = item.rows.find(r => r.minute >= 0 && r.minute < (item.crossing ?? item.duration)
       && r.direction === item.expected && r.forecast !== null);
-    const forecast = first ? `First matching trend: +${first.minute} min / TTL ${first.forecast.toFixed(2)} min`
-      : 'First matching trend: none';
+    const forecast = first ? `首次同向預警： +${first.minute} min / TTL ${first.forecast.toFixed(2)} min`
+      : '首次同向預警： none';
     if (!screen.includes(item.tag) || !screen.includes(outcome) || !screen.includes(forecast)
         || !screen.includes(archive.sha256)) throw new Error(`Evidence check failed for ${key}`);
     await page.screenshot({ path: resolve(figures, `scada-${name}.png`), fullPage: true });

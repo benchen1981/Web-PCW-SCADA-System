@@ -28,6 +28,14 @@ interface Archive {
   experiments: Experiment[];
 }
 
+const experimentGroups: Record<string, string> = {
+  stationary: '固定壓力',
+  cyclic: '週期負載',
+  step_load: '階梯負載',
+  slow_load: '緩慢負載變化',
+};
+const groupName = (group: string) => experimentGroups[group] ?? group;
+
 export function ExperimentHistorian() {
   const initial = new URLSearchParams(window.location.search).get('case') ?? 'PCW01-01/stationary';
   const [archive, setArchive] = useState<Archive | null>(null);
@@ -58,27 +66,27 @@ export function ExperimentHistorian() {
 
   return <div style={{ display: 'grid', gap: '.65rem' }}>
     <div className="card">
-      <h2 className="panel-title">Historian Trend / Experiment Archive</h2>
-      <p>Read-only controlled dataset · 32 PTs · {archive.experiments.length} experiments</p>
-      <label htmlFor="experiment-case">Experiment </label>
+      <h2 className="panel-title">壓力實驗回放</h2>
+      <p>唯讀實驗資料 · 32 支壓力傳送器 · {archive.experiments.length} 次實驗</p>
+      <label htmlFor="experiment-case">實驗編號與組別 </label>
       <select id="experiment-case" className="select mono" value={selected}
         onChange={event => setSelected(event.target.value)}>
         {archive.experiments.map(c => <option key={`${c.id}/${c.profile}`} value={`${c.id}/${c.profile}`}>
-          {c.id} / {c.profile} / {c.tag}
+          {c.id} / {groupName(c.profile)} / {c.tag}
         </option>)}
       </select>
       <p className="mono">Source CSV SHA-256: {archive.sha256}</p>
     </div>
     <div id="experiment-trend-chart" className="card">
-      <h3>{item.id} · {item.profile} · {item.tag} · {item.kind} · {item.expected} · {item.duration} min</h3>
-      <p>HI {item.hi.toFixed(2)} bar · LO {item.lo.toFixed(2)} bar · First crossing: {item.crossing === null ? 'none' : `+${item.crossing} min`}
-        {' · '}First matching trend: {first ? `+${first.minute} min / TTL ${first.forecast?.toFixed(2)} min` : 'none'}</p>
+      <h3>{item.id} · {groupName(item.profile)} · {item.tag} · {item.kind === 'gradual' ? '漸進偏移' : '短時間壓力偏移'} · {item.expected === 'up' ? '上偏' : '下偏'} · {item.duration} 分鐘</h3>
+      <p>HI {item.hi.toFixed(2)} bar · LO {item.lo.toFixed(2)} bar · 首次到限： {item.crossing === null ? 'none' : `+${item.crossing} min`}
+        {' · '}首次同向預警： {first ? `+${first.minute} min / TTL ${first.forecast?.toFixed(2)} min` : 'none'}</p>
       <div style={{ width: '100%', height: 290 }}>
         <ResponsiveContainer>
           <LineChart data={rows} margin={{ top: 16, right: 32, left: 28, bottom: 22 }}>
             <CartesianGrid strokeDasharray="3 4" />
             <XAxis dataKey="minute" type="number" domain={['dataMin', 'dataMax']}
-              label={{ value: 'Event minute', position: 'insideBottom', offset: -12 }}/>
+              label={{ value: '事件後分鐘', position: 'insideBottom', offset: -12 }}/>
             <YAxis domain={[Math.min(item.lo,...rows.map(r=>r.pressure))-.02,
                             Math.max(item.hi,...rows.map(r=>r.pressure))+.02]}
               tickFormatter={v => Number(v).toFixed(2)} label={{ value: 'Pressure (bar)', angle: -90, position: 'insideLeft' }} />
@@ -86,17 +94,17 @@ export function ExperimentHistorian() {
             <ReferenceLine y={item.hi} stroke="#a52e2e" strokeDasharray="5 4" label="HI" />
             <ReferenceLine y={item.lo} stroke="#8e5521" strokeDasharray="5 4" label="LO" />
             <ReferenceLine x={0} stroke="#515f70" strokeDasharray="4 4" />
-            {item.crossing !== null && <ReferenceLine x={item.crossing} stroke="#743891" strokeDasharray="4 3" />}
-            {first && <ReferenceLine x={first.minute} stroke="#146e59" strokeDasharray="4 3" />}
-            <Line dataKey="pressure" name="Pressure transmitter" type="linear" stroke="#1a4c79" strokeWidth={2.4} dot={false} isAnimationActive={false} />
-            <Line dataKey="driftMarker" name="Matching drift" stroke="#a52e2e" strokeWidth={0}
+            {item.crossing !== null && <ReferenceLine x={item.crossing} stroke="#743891" strokeDasharray="8 4" label="首次到限" />}
+            {first && <ReferenceLine x={first.minute} stroke="#146e59" strokeDasharray="2 3" label="首次同向預警" />}
+            <Line dataKey="pressure" name="壓力讀值" type="linear" stroke="#1a4c79" strokeWidth={2.4} dot={false} isAnimationActive={false} />
+            <Line dataKey="driftMarker" name="同向偏移" stroke="#a52e2e" strokeWidth={0}
               dot={{ r: 3.1, fill: '#a52e2e', strokeWidth: 0 }} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>
     </div>
     <div className="card">
-      <h3>Minute inference audit</h3>
+      <h3>每分鐘的判定結果</h3>
       <div className="table-wrap"><table><thead><tr>
         <th>Event min</th><th>Pressure (bar)</th><th>Drift</th><th>Trend target</th><th>TTL (min)</th><th>Reason</th>
       </tr></thead><tbody>{hits.map(r => <tr key={r.minute}>
