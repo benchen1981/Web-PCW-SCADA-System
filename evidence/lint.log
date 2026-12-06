@@ -1,0 +1,7 @@
+
+> frontend@0.0.0 lint
+> oxlint src
+
+src/pages/SystemOverview.tsx:15:9: warning eslint(no-unused-vars): Variable 'pairs' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+src/repositories/MockDatabase.ts:131:101: warning unicorn(no-useless-fallback-in-spread): Empty fallbacks in spreads are unnecessary help: Spreading falsy values in object literals won't add any unexpected properties, so it's unnecessary to add an empty object as fallback.
+src/repositories/HistorianStore.ts:72:32: warning unicorn(no-new-array): Do not use `new Array(singleArgument)`. help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.

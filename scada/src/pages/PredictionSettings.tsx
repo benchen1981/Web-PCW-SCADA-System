@@ -24,87 +24,45 @@ export const PredictionSettings = () => {
   });
 
   const theta = predictionConfig?.sensitivity ?? 2;
-  const gatePct = predictionConfig?.slopeGatePct ?? 5;
-  const hold = predictionConfig?.releaseHold ?? 3;
-  const rawOnset = predictionConfig?.rawOnset ?? 1;
-
+  const secondThreshold = predictionConfig?.driftSecondThreshold ?? 2.5;
+  const forecastMinimum = predictionConfig?.forecastMinimumMinutes ?? 5;
+  
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', height: '100%' }}>
       <div className="card">
         <div className="panel-header" style={{ marginBottom: '0.4rem' }}>
           <div>
-            <h2 className="panel-title">7. Prediction Engine Tuning & Ablation Controls</h2>
-            <div className="panel-subtitle">Live tuning for independent drift parameters; forecast horizons remain separate at 10/20/30 minutes</div>
+            <h2 className="panel-title">偏移警報與趨勢預警設定</h2>
           </div>
-          <span className="badge info">Active: θ={theta} · g={gatePct}% · Hold={hold} · Onset={rawOnset}</span>
         </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(180px, 1fr))', gap: '0.75rem' }}>
-          <div style={{ background: 'var(--bg-subtle)', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-soft)' }}>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, marginBottom: '0.35rem' }}>Global N10 Threshold (θ)</label>
-            <input
-              type="number"
-              className="input mono"
-              min="1.0"
-              max="10.0"
-              step="0.5"
+        <div style={{ display: 'grid', gap: '.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+          <label>
+            全域第一級偏移警報門檻
+            <input className="input mono" type="number" min="0.1" step="0.1"
               value={theta}
-              onChange={(e) => tunePrediction({ sensitivity: Number(e.target.value) })}
-              style={{ width: '100%' }}
-            />
-            <div style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', marginTop: '0.25rem' }}>Default: 2.0 (2.5 cuts spike FAR to 1.25%)</div>
-          </div>
-
-          <div style={{ background: 'var(--bg-subtle)', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-soft)' }}>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, marginBottom: '0.35rem' }}>L2 Span Drift Gate (g%)</label>
-            <input
-              type="number"
-              className="input mono"
-              min="1.0"
-              max="20.0"
-              step="0.5"
-              value={gatePct}
-              onChange={(e) => tunePrediction({ slopeGatePct: Number(e.target.value) })}
-              style={{ width: '100%' }}
-            />
-            <div style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', marginTop: '0.25rem' }}>Excursion / level-shift gate % of (HI − LO)</div>
-          </div>
-
-          <div style={{ background: 'var(--bg-subtle)', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-soft)' }}>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, marginBottom: '0.35rem' }}>L6 Release Hysteresis (K_hold)</label>
-            <input
-              type="number"
-              className="input mono"
-              min="0"
-              max="10"
-              step="1"
-              value={hold}
-              onChange={(e) => tunePrediction({ releaseHold: Number(e.target.value) })}
-              style={{ width: '100%' }}
-            />
-            <div style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', marginTop: '0.25rem' }}>Consecutive normal ticks to unlatch</div>
-          </div>
-
-          <div style={{ background: rawOnset >= 2 ? 'var(--success-bg)' : 'var(--bg-subtle)', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-strong)' }}>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, marginBottom: '0.35rem' }}>Onset Confirmation (Spike Mitigation)</label>
-            <select
-              className="select mono"
-              value={rawOnset}
-              onChange={(e) => tunePrediction({ rawOnset: Number(e.target.value) })}
-              style={{ width: '100%' }}
-            >
-              <option value={1}>raw_onset = 1 (Immediate Baseline)</option>
-              <option value={2}>raw_onset = 2 (2-min Debounce · Recommended)</option>
+              onChange={(e) => tunePrediction({ sensitivity: Number(e.target.value) })} />
+          </label>
+          <label>
+            第二級偏移警報門檻
+            <input className="input mono" type="number" min="0.1" step="0.1"
+              value={secondThreshold}
+              onChange={(e) => tunePrediction({ driftSecondThreshold: Number(e.target.value) })} />
+          </label>
+          <label>
+            趨勢最短預估時間（分鐘）
+            <select className="select" value={forecastMinimum}
+              onChange={(e) => tunePrediction({ forecastMinimumMinutes: Number(e.target.value) })}>
+              <option value={5}>5</option>
+              <option value={4}>4</option>
             </select>
-            <div style={{ fontSize: '0.68rem', color: 'var(--ink-secondary)', marginTop: '0.25rem' }}>Ablation: 2-min cuts spike FAR 25.62% → 6.88%</div>
-          </div>
+          </label>
         </div>
       </div>
 
       {/* Per-sensor N10 overrides */}
       <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.65rem', overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h3 style={{ fontSize: '0.92rem', fontWeight: 900 }}>Per-Sensor N10 Threshold Overrides ({filteredSensors.length} tags)</h3>
+          <h3 style={{ fontSize: '0.92rem', fontWeight: 900 }}>測點偏移警報設定 ({filteredSensors.length} tags)</h3>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <select className="select" value={filterSys} onChange={(e) => setFilterSys(e.target.value)}>
               <option value="">All Systems (PCW01–08)</option>
@@ -126,8 +84,8 @@ export const PredictionSettings = () => {
                 <th>Sensor Tag ID</th>
                 <th>System / Submain</th>
                 <th>Type</th>
-                <th>Custom N10 (θ)</th>
-                <th>Effective Threshold</th>
+                <th>測點第一級門檻</th>
+                <th>生效門檻</th>
               </tr>
             </thead>
             <tbody>

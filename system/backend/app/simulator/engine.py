@@ -70,7 +70,7 @@ class MinuteAccumulator:
 
 def qualified_minute_median(values: List[float], total_samples: int, minimum_good_ratio: float = 0.5) -> Optional[float]:
     """Return the completed-minute median when GOOD ratio is sufficient."""
-    if total_samples <= 0 or len(values) / total_samples < minimum_good_ratio:
+    if not values or total_samples <= 0 or len(values) / total_samples < minimum_good_ratio:
         return None
     return float(statistics.median(values))
 
@@ -78,15 +78,21 @@ def qualified_minute_median(values: List[float], total_samples: int, minimum_goo
 class ScadaRuntime:
     """Thread-safe full-stack PCW SCADA runtime (320 sensors, 80 pairs, 8 systems)."""
 
-    def __init__(self, db_path: Path, seed: int = 20261111) -> None:
+    def __init__(self, db_path: Path, seed: int = 20261111, *,
+                 sensor_tags: Optional[set[str]] = None, clock_ms: Optional[int] = None,
+                 initialize_history: bool = True, repository: Optional[SqliteRepository] = None) -> None:
         self.lock = threading.RLock()
         self.rng = random.Random(seed)
-        self.repo = SqliteRepository(db_path)
+        self.repo = repository if repository is not None else SqliteRepository(db_path)
         self.historian = HistorianStore(1440, 720)
         self.bank = ModbusRegisterBank(size=640)
         self.bank.set_write_callback(self._on_external_modbus_write)
 
         self.system_ids, self.submain_defs, self.sensor_defs = build_topology()
+        if sensor_tags is not None:
+            self.sensor_defs = [definition for definition in self.sensor_defs if definition.tag_id in sensor_tags]
+            if {definition.tag_id for definition in self.sensor_defs} != sensor_tags:
+                raise ValueError("unknown sensor tag in simulator configuration")
         self.def_by_tag: Dict[str, SensorDefinition] = {d.tag_id: d for d in self.sensor_defs}
         self.tag_by_offset: Dict[int, str] = {d.register_address - 40001: d.tag_id for d in self.sensor_defs}
 
@@ -107,11 +113,11 @@ class ScadaRuntime:
             "slopeGatePct": 5.0,
             "releaseHold": 3,
             "minValidRatioPerMinute": 0.5,
-            "minuteAggregation": "MEAN",
+            "minuteAggregation": "MEDIAN",
             "bMin": 0.002,
-            "driftThreshold": 2.0,
             "driftSecondThreshold": 2.5,
-            "forecastHorizonMinutes": 30.0,
+            "forecastHorizonMinutes": 60.0,
+            "forecastMinimumMinutes": 5.0,
         }
         self.is_running = True
         self.iteration = 0
@@ -120,16 +126,16 @@ class ScadaRuntime:
         self.drift_engine = DriftForecastEngine(release_hold=3)
         self.alarm_engine = AlarmEngine(on_delay_samples=3)
         self._acc: Dict[str, MinuteAccumulator] = {}
-        self._sim_clock_ms = int(time.time() * 1000)
+        self._sim_clock_ms = int(time.time() * 1000) if clock_ms is None else clock_ms
         self._current_minute = self._sim_clock_ms // 60_000
 
-        self._init_state()
+        self._init_state(initialize_history)
 
     def _iso(self, ms: Optional[int] = None) -> str:
         t = self._sim_clock_ms if ms is None else ms
         return datetime.fromtimestamp(t / 1000.0, tz=timezone.utc).isoformat()
 
-    def _init_state(self) -> None:
+    def _init_state(self, initialize_history: bool = True) -> None:
         now_iso = self._iso()
         for d in self.sensor_defs:
             base = d.limits.baseline
@@ -154,8 +160,9 @@ class ScadaRuntime:
             )
             self._write_modbus_register(d, base, "GOOD", now_iso)
 
-        self.backfill(70)
-        self.evaluate_predictions(now_iso, record_log=True)
+        if initialize_history:
+            self.backfill(70)
+            self.evaluate_predictions(now_iso, record_log=True)
 
     def _write_modbus_register(self, d: SensorDefinition, value: float, quality: SensorQuality, ts_iso: str) -> None:
         offset = d.register_address - 40001
@@ -245,7 +252,7 @@ class ScadaRuntime:
 
             self.iteration += 1
             now_iso = self._iso(tick_ms)
-            need_immediate_sync = False
+            raw_rows = []
             minute = tick_ms // 60_000
             completed_minute = self._current_minute
             rolled_over = minute != completed_minute
@@ -259,7 +266,6 @@ class ScadaRuntime:
                 s = self.sensors[d.tag_id]
                 cfg = self.sim_configs[d.tag_id]
                 v, q = self._sample_tag(cfg, s.value, tick_ms)
-                prev_status = s.status
                 s.value = v
                 s.quality = q
                 if q != "COMM_LOSS":
@@ -277,12 +283,10 @@ class ScadaRuntime:
                     acc.good += 1
 
                 self.alarm_engine.evaluate_sensor(self.alarms, s, now_iso)
-                # Detect immediate limit/quality state transition to keep Prediction page consistent
-                pred = self.predictions.get(d.tag_id)
-                lim = s.limits
-                now_over = (v >= lim.high or v <= lim.low) if q == "GOOD" else False
-                if (pred and ((now_over and pred.state != "EVENT") or (not now_over and pred.state == "EVENT"))) or (s.status != prev_status):
-                    need_immediate_sync = True
+                raw_rows.append((f"{d.tag_id}_Raw1s", tick_ms, now_iso, v, q))
+
+            # Keep raw acquisitions separate from the minute-series keys used by inference.
+            self.repo.insert_historian_batch(raw_rows)
 
             if rolled_over or force_minute_eval:
                 stamp_ms = completed_minute * 60_000
@@ -303,8 +307,6 @@ class ScadaRuntime:
                 self.repo.insert_historian_batch(hist_rows)
                 eval_ms = minute * 60_000
                 self.evaluate_predictions(self._iso(eval_ms), record_log=True)
-            elif need_immediate_sync:
-                self.evaluate_predictions(now_iso, record_log=False)
 
             self._persist_alarms()
 
@@ -365,8 +367,9 @@ class ScadaRuntime:
                         sensitivity=theta,
                         slope_gate_pct=float(pcfg.get("slopeGatePct", 5.0)),
                         b_min=float(pcfg.get("bMin", 0.002)),
-                        horizon_minutes=float(pcfg.get("forecastHorizonMinutes", 30.0)),
-                        drift_threshold=float(pcfg.get("driftThreshold", theta)),
+                        horizon_minutes=float(pcfg.get("forecastHorizonMinutes", 60.0)),
+                        minimum_ttl_minutes=float(pcfg.get("forecastMinimumMinutes", 5.0)),
+                        drift_threshold=theta,
                         drift_second_threshold=float(pcfg.get("driftSecondThreshold", 2.5)),
                     )
                     p = self.drift_engine.evaluate(s.tag_id, win, s.value, s.limits, params, ts)

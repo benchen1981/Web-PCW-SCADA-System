@@ -56,13 +56,13 @@ const TopNavigation = () => {
     { path: '/', label: '1. Plant Overview' },
     { path: '/sensors', label: '2. Live Sensor Data' },
     { path: '/historian', label: '3. Historian Trend' },
+    { path: '/experiment-archive', label: 'Experiment Archive' },
     { path: '/live-trend', label: '4. Live Trend' },
     { path: '/alarms', label: '5. Alarm Center', badge: unackCount > 0 ? `${unackCount}` : null },
     { path: '/t30', label: '6. System Prediction' },
     { path: '/settings', label: '7. Prediction Tuning' },
     { path: '/modbus', label: '8. Modbus Simulator' },
     { path: '/model-info', label: '9. Prediction Model Info' },
-    { path: '/experiment-archive', label: '10. Experiment Archive' },
   ];
 
   const modeBadge =

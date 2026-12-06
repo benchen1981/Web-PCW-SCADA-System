@@ -23,6 +23,25 @@ def linear_recent(intercept, slope, residuals=None):
 
 
 class IntegratedInferenceTests(unittest.TestCase):
+    def test_drift_uses_ratio_without_pressure_difference_or_abrupt_rule(self):
+        window = reference() + [WindowPoint(1.501)] * 10
+        result = evaluate_window("PT", window, 1.501, LIMITS, EngineParams(), "t")
+        self.assertEqual(result.drift_level, "HIHI")
+        self.assertEqual(result.to_camel_dict()["signedDriftUp"], 3.0)
+        window = reference() + [WindowPoint(1.50)] * 7 + [WindowPoint(1.60)] * 3
+        result = evaluate_window("PT", window, 1.60, LIMITS, EngineParams(), "t")
+        self.assertEqual(result.drift_level, "NORMAL")
+
+    def test_forecast_ratio_does_not_follow_drift_sensitivity(self):
+        window = reference() + linear_recent(1.63, 0.017)
+        results = [
+            evaluate_window("PT", window, window[-1].v, LIMITS,
+                            EngineParams(drift_threshold=theta), "t")
+            for theta in (1.0, 2.0)
+        ]
+        self.assertEqual(results[0].forecast_alert, results[1].forecast_alert)
+        self.assertEqual(results[0].integrated_reason, results[1].integrated_reason)
+
     def test_bidirectional_counts_are_strict_around_median(self):
         win = reference() + [WindowPoint(1.50, True)] * 4 + [WindowPoint(1.51, True)] * 3 + [WindowPoint(1.49, True)] * 3
         f = compute_shared_features(win)
@@ -140,11 +159,11 @@ class IntegratedInferenceTests(unittest.TestCase):
         self.assertIsNone(payload["trendResult"]["estimatedMinutes"])
         self.assertEqual(payload["trendResult"]["reason"], "SLOPE_BELOW_MIN")
 
-    def test_three_minute_abrupt_in_limit_shift_is_drift_only(self):
+    def test_three_minute_abrupt_shift_requires_ratio_threshold(self):
         window = reference() + [WindowPoint(1.50, True)] * 7 + [WindowPoint(1.62, True)] * 3
         result = evaluate_window("PT-001", window, 1.62, LIMITS, EngineParams(), "t")
-        self.assertEqual(result.drift_state, "HI")
-        self.assertTrue(result.drift_alert)
+        self.assertEqual(result.drift_state, "NORMAL")
+        self.assertFalse(result.drift_alert)
         self.assertIsNone(result.integrated_minutes)
         self.assertFalse(result.forecast_alert)
 

@@ -3,6 +3,9 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { useScadaStore } from '../store/scadaStore';
 import { pcwDataService } from '../services/PcwDataService';
 
+const formatNumber = (value: number | null | undefined, sign = 1) =>
+  value == null ? "—" : (value * sign).toFixed(2);
+
 export const HistorianTrend = () => {
   const sensors = useScadaStore((s) => s.sensors);
   const historyData = useScadaStore((s) => s.historyData);
@@ -44,11 +47,11 @@ export const HistorianTrend = () => {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div>
           <h2 className="panel-title">3. Historian Time Series & SQLite Prediction Audit</h2>
-          <div className="panel-subtitle">1-minute aggregated GOOD history + persisted prediction_logs SQLite table</div>
+          <div className="panel-subtitle">每分鐘壓力中位數與逐輪推論紀錄</div>
         </div>
         <div style={{ display: 'flex', gap: '0.45rem' }}>
           <button className={`btn ${subTab === 'SERIES' ? 'primary' : ''}`} onClick={() => setSubTab('SERIES')}>Historian Curve</button>
-          <button className={`btn ${subTab === 'SQLITE_LOGS' ? 'primary' : ''}`} onClick={() => setSubTab('SQLITE_LOGS')}>SQLite Prediction Logs</button>
+          <button className={`btn ${subTab === 'SQLITE_LOGS' ? 'primary' : ''}`} onClick={() => setSubTab('SQLITE_LOGS')}>逐分鐘推論紀錄</button>
         </div>
       </div>
 
@@ -99,9 +102,8 @@ export const HistorianTrend = () => {
             <select className="select" value={logStateFilter} onChange={(e) => setLogStateFilter(e.target.value)}>
               <option value="">All States</option>
               <option value="EVENT">EVENT</option>
-              <option value="T-10">T-10</option>
-              <option value="T-20">T-20</option>
-              <option value="T-30">T-30</option>
+              <option value="TREND_WARNING">趨勢預警</option>
+              <option value="LIMIT_REACHED">壓力到限</option>
               <option value="NORMAL">NORMAL</option>
             </select>
             <button className="btn primary" onClick={runLogsQuery}>Query SQLite DB</button>
@@ -118,11 +120,11 @@ export const HistorianTrend = () => {
                   <th>Scenario</th>
                   <th>PV</th>
                   <th>BaseAvg60</th>
-                  <th>M60 / M10 / N10</th>
+                  <th>上偏比例</th><th>下偏比例</th>
                   <th>Slope</th>
-                  <th>Fcst30</th>
+                  <th>預估到限（分鐘）</th>
                   <th>State</th>
-                  <th>Risk</th>
+                  <th>偏移警報等級</th>
                 </tr>
               </thead>
               <tbody>
@@ -133,11 +135,12 @@ export const HistorianTrend = () => {
                     <td>{r.scenario ?? 'NONE'}</td>
                     <td className="mono">{Number(r.currentValue ?? r.current_value).toFixed(3)}</td>
                     <td className="mono">{Number(r.baseAvg60 ?? r.base_avg_60).toFixed(3)}</td>
-                    <td className="mono">{r.m60} / {r.m10} / {Number(r.n10).toFixed(2)}</td>
+                    <td className="mono">{formatNumber(r.nUp ?? r.n_up)}</td>
+                    <td className="mono">{formatNumber(r.nDown ?? r.n_down, -1)}</td>
                     <td className="mono">{Number(r.slope).toFixed(4)}</td>
-                    <td className="mono">{Number(r.fcst30 ?? r.forecast30).toFixed(3)}</td>
+                    <td className="mono">{formatNumber(r.integratedMinutes ?? r.integrated_minutes ?? r.ttl_minutes)}</td>
                     <td><span className={`badge ${r.state === 'NORMAL' ? 'normal' : r.state === 'EVENT' ? 'event' : 't30'}`}>{r.state}</span></td>
-                    <td className="mono">{r.riskScore ?? r.risk_score}</td>
+                    <td className="mono">{r.driftLevel ?? r.drift_level ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

@@ -21,6 +21,8 @@ class IntegratedParams:
     drift_second_threshold: float = 2.5
     shift_gate_pct: float = 0.08
 
+    forecast_min_direction_ratio: Optional[float] = None
+
     def validate(self) -> None:
         if self.b_min <= 0:
             raise ValueError("b_min must be > 0")
@@ -157,16 +159,19 @@ def evaluate_integrated(
                                 slope=slope, fitted_at_t=fitted, rmse=rmse, drift_valid=features.reference_valid,
                                 drift_support_valid=False, output_path="NONE", reason="TTL_OUT_OF_RANGE", message=None)
 
-    # A valid same-direction ratio at the shared first-level drift threshold is
+    # A valid same-direction ratio at the forecast threshold is
     # mandatory for every live TTL output, including a near-perfect fit.
     span = max(1e-12, limits.high - limits.low)
     magnitude_ok = features.median_shift is not None and (
         features.median_shift >= params.shift_gate_pct * span if direction == "HI"
         else features.median_shift <= -params.shift_gate_pct * span
     )
-    support = features.reference_valid and ratio is not None and ratio >= params.drift_threshold and magnitude_ok
+    forecast_threshold = params.forecast_min_direction_ratio
+    if forecast_threshold is None:
+        forecast_threshold = params.drift_threshold
+    support = features.reference_valid and ratio is not None and ratio >= forecast_threshold and magnitude_ok
     if not support:
-        reason = "SAME_DIRECTION_N_REQUIRED" if ratio is None or ratio < params.drift_threshold else "SHIFT_MAGNITUDE_REQUIRED"
+        reason = "SAME_DIRECTION_N_REQUIRED" if ratio is None or ratio < forecast_threshold else "SHIFT_MAGNITUDE_REQUIRED"
         return IntegratedResult(**empty, direction=direction, limit_value=limit_value, estimated_minutes=None,
                                 slope=slope, fitted_at_t=fitted, rmse=rmse, drift_valid=features.reference_valid,
                                 drift_support_valid=support, output_path="NONE", reason=reason, message=None)

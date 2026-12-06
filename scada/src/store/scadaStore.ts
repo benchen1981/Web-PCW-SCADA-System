@@ -70,7 +70,7 @@ interface ScadaState {
   updatePredictionConfig: (type: 'global' | 'system' | 'submain' | 'sensor', id: string, enabled: boolean) => Promise<void>;
   updatePredictionSensitivity: (val: number) => Promise<void>;
   updateSensorSensitivity: (tagId: string, val: number | null) => Promise<void>;
-  tunePrediction: (payload: { sensitivity?: number; slopeGatePct?: number; releaseHold?: number; rawOnset?: number }) => Promise<void>;
+  tunePrediction: (payload: { sensitivity?: number; slopeGatePct?: number; releaseHold?: number; rawOnset?: number; driftSecondThreshold?: number; forecastMinimumMinutes?: number }) => Promise<void>;
 }
 
 let pollingTimer: ReturnType<typeof setInterval> | null = null;

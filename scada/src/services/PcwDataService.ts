@@ -186,6 +186,8 @@ export class PcwDataService {
     rawOnset?: number;
     tagId?: string;
     sensorSensitivity?: number | null;
+    driftSecondThreshold?: number;
+    forecastMinimumMinutes?: number;
   }): Promise<void> {
     if (!API_CONFIG.USE_MOCK) {
       await apiJson('/prediction/tuning', { method: 'POST', body: JSON.stringify(payload) });

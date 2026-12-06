@@ -72,6 +72,8 @@ export interface PredictionConfig {
   sensitivity: number;
   /** Per-sensor N10 threshold override */
   sensorSensitivity: Record<string, number>;
+  driftSecondThreshold?: number;
+  forecastMinimumMinutes?: number;
   /** Minimum projected 30-min excursion, as % of (H-L) span, for a slope to count as drift */
   slopeGatePct?: number;
   /** Consecutive NORMAL evaluations required before a latched warning is released */

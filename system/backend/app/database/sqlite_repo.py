@@ -157,6 +157,16 @@ class SqliteRepository:
                 data,
             )
 
+    def query_raw_history(self, tag: str, start_ms: int, end_ms: int, limit: int) -> list[dict]:
+        with self._lock, self._connect() as conn:
+            points = conn.execute(
+                """SELECT ts_iso, value, quality FROM historian_points
+                   WHERE tag_id = ? AND ts_ms >= ? AND ts_ms <= ?
+                   ORDER BY ts_ms DESC, id DESC LIMIT ?""",
+                (f"{tag}_Raw1s", start_ms, end_ms, limit),
+            ).fetchall()
+        return [dict(row) for row in reversed(points)]
+
     def insert_prediction_batch(self, rows: Iterable[tuple]) -> None:
         data = list(rows)
         if not data:

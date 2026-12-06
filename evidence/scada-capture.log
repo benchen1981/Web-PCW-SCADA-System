@@ -1,9 +1,0 @@
-PCW01-01/stationary PCW01.Submain07.PTR | 首次到限： +26 min | 首次同向預警： +10 min / TTL 14.67 min
-PCW01-02/stationary PCW01.Submain01.PTR | 首次到限： +25 min | 首次同向預警： +10 min / TTL 13.83 min
-PCW01-03/stationary PCW01.Submain05.PTS | 首次到限： none | 首次同向預警： none
-PCW01-04/stationary PCW01.Submain03.PTR | 首次到限： none | 首次同向預警： none
-PCW02-01/stationary PCW02.Submain10.PTS | 首次到限： +19 min | 首次同向預警： +10 min / TTL 7.17 min
-PCW01-01/cyclic PCW01.Submain07.PTR | 首次到限： +27 min | 首次同向預警： +6 min / TTL 29.85 min
-PCW01-02/step_load PCW01.Submain01.PTR | 首次到限： +25 min | 首次同向預警： +10 min / TTL 6.39 min
-PCW01-01/slow_load PCW01.Submain07.PTR | 首次到限： +24 min | 首次同向預警： +7 min / TTL 17.02 min
-PCW02-02/stationary PCW02.Submain08.PTR | 首次到限： +12 min | 首次同向預警： none

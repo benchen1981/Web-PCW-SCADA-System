@@ -67,9 +67,19 @@ class EngineParams:
     drift_threshold: float = 2.0
     drift_second_threshold: float = 2.5
     shift_gate_pct: float = 0.08
-    sudden_gate_pct: float = 0.20
-    sudden_min_points: int = 3
     minimum_ttl_minutes: float = 5.0
+    forecast_min_direction_ratio: float = 2.0
+
+
+def classify_drift_alarms(up_ratio, down_ratio, first_limit, second_limit):
+    """SCADA alarm policy for signed directional ratios; None means unavailable."""
+    up_level = "NORMAL"
+    down_level = "NORMAL"
+    if up_ratio is not None and up_ratio >= first_limit:
+        up_level = "HIHI" if up_ratio >= second_limit else "HI"
+    if down_ratio is not None and down_ratio <= -first_limit:
+        down_level = "LOLO" if down_ratio <= -second_limit else "LO"
+    return up_level, down_level
 
 
 @dataclass
@@ -104,6 +114,7 @@ class PredictionResult:
     drift_x1: Optional[int] = None
     drift_x2: Optional[float] = None
     drift_level: Optional[str] = None
+    drift_second_threshold: float = 2.5
     drift_zero_denominator: bool = False
     drift_quality_status: str = "INSUFFICIENT_DATA"
     model_version: str = MODEL_VERSION
@@ -111,6 +122,7 @@ class PredictionResult:
     integrated_limit_value: Optional[float] = None
     integrated_minutes: Optional[float] = None
     integrated_fitted_at_t: Optional[float] = None
+    integrated_slope: Optional[float] = None
     integrated_rmse: Optional[float] = None
     integrated_output_path: str = "NONE"
     integrated_reason: str = "NOT_EVALUATED"
@@ -161,12 +173,16 @@ class PredictionResult:
             "integratedLimitValue": self.integrated_limit_value,
             "integratedMinutes": self.integrated_minutes,
             "integratedFittedAtT": self.integrated_fitted_at_t,
+            "integratedSlope": self.integrated_slope,
             "integratedRmse": self.integrated_rmse,
             "integratedOutputPath": self.integrated_output_path,
             "integratedReason": self.integrated_reason,
             "integratedMessage": self.integrated_message,
             "nUp": self.n_up,
             "nDown": self.n_down,
+            "signedDriftUp": self.n_up,
+            "signedDriftDown": -self.n_down if self.n_down is not None else None,
+            "driftSecondThreshold": self.drift_second_threshold,
             "sameDirectionN": self.same_direction_n,
             "driftThreshold": self.drift_threshold,
         }
@@ -180,6 +196,9 @@ class PredictionResult:
             "alert": self.drift_alert,
             "nUp": self.n_up,
             "nDown": self.n_down,
+            "signedDriftUp": self.n_up,
+            "signedDriftDown": -self.n_down if self.n_down is not None else None,
+            "driftSecondThreshold": self.drift_second_threshold,
             "threshold": self.drift_threshold,
             "qualityStatus": self.drift_quality_status,
             "triggerPath": self.drift_trigger_path,
@@ -308,6 +327,7 @@ def evaluate_window(
             drift_threshold=params.drift_threshold,
             drift_second_threshold=params.drift_second_threshold,
             shift_gate_pct=params.shift_gate_pct,
+            forecast_min_direction_ratio=params.forecast_min_direction_ratio,
         ),
         now_iso,
     )
@@ -344,6 +364,7 @@ def evaluate_window(
             integrated_limit_value=integrated.limit_value,
             integrated_minutes=integrated.estimated_minutes,
             integrated_fitted_at_t=integrated.fitted_at_t,
+            integrated_slope=integrated.slope,
             integrated_rmse=integrated.rmse,
             integrated_output_path=integrated.output_path,
             integrated_reason=integrated.reason,
@@ -373,36 +394,16 @@ def evaluate_window(
 
     now_hit = current_value >= limits.high or current_value <= limits.low
 
-    # Decision A — drift detection.  It compares the reference and current
-    # windows and is only an early warning while the live PV is still between
-    # the H/L limits.  It does not set or modify a forecast horizon.
-    shift = integrated.features.median_shift or 0.0
-    up_ok = shift >= params.shift_gate_pct * span
-    down_ok = shift <= -params.shift_gate_pct * span
-    # A short abrupt in-limit change cannot accumulate ten shifted minutes.
-    # Detect it independently when at least three completed minutes remain in
-    # the same direction and the live displacement is at least 20% of the
-    # engineering span.  This path affects drift only; it never creates a
-    # trend time-to-limit output.
-    tail = last10[-max(1, params.sudden_min_points):]
-    sudden_up = len(tail) >= params.sudden_min_points and all(v > base_avg_60 for v in tail) and current_value - base_avg_60 >= params.sudden_gate_pct * span
-    sudden_down = len(tail) >= params.sudden_min_points and all(v < base_avg_60 for v in tail) and base_avg_60 - current_value >= params.sudden_gate_pct * span
-    up_level = "HIHI" if up_ok and integrated.features.n_up is not None and integrated.features.n_up >= params.drift_second_threshold else ("HI" if (up_ok and integrated.features.n_up is not None and integrated.features.n_up >= params.drift_threshold) or sudden_up else "NORMAL")
-    down_level = "LOLO" if down_ok and integrated.features.n_down is not None and integrated.features.n_down >= params.drift_second_threshold else ("LO" if (down_ok and integrated.features.n_down is not None and integrated.features.n_down >= params.drift_threshold) or sudden_down else "NORMAL")
+    # Data export keeps both signed ratios. Apply the shared SCADA alarm
+    # policy here as well for existing callers that read the level fields.
+    up_ratio = integrated.features.n_up
+    down_ratio = -integrated.features.n_down if integrated.features.n_down is not None else None
+    up_level, down_level = classify_drift_alarms(
+        up_ratio, down_ratio, params.drift_threshold, params.drift_second_threshold
+    )
     drift_state = up_level if up_level != "NORMAL" else down_level
     drift_alert = drift_state != "NORMAL"
-    if drift_alert:
-        drift_trigger_path = (
-            f"M60={integrated.features.m60:.6f}; N+={integrated.features.n_up}; "
-            f"N-={integrated.features.n_down}; sudden_up={sudden_up}; "
-            f"sudden_down={sudden_down} -> {drift_state}"
-        )
-    else:
-        drift_state = "NORMAL"
-        drift_trigger_path = (
-            f"Avg60={base_avg_60:.6f}; Y={m10}; X1={m60}; "
-            f"X2={minute_drift.x2:.6f}; N={n10:.6f} -> NO_DRIFT"
-        )
+    drift_trigger_path = f"M60={base_avg_60:.6f}; N+={up_ratio}; N-={down_ratio} -> {drift_state}"
 
     # Continuous time-to-limit is the only live trend output.
     forecast_state: PredictionState = "NORMAL"
@@ -476,6 +477,7 @@ def evaluate_window(
         drift_x1=m60,
         drift_x2=minute_drift.x2,
         drift_level=drift_state,
+        drift_second_threshold=params.drift_second_threshold,
         drift_up_level=up_level,
         drift_down_level=down_level,
         drift_zero_denominator=minute_drift.zero_denominator,
@@ -485,6 +487,7 @@ def evaluate_window(
         integrated_limit_value=integrated.limit_value,
         integrated_minutes=integrated.estimated_minutes,
         integrated_fitted_at_t=integrated.fitted_at_t,
+        integrated_slope=integrated.slope,
         integrated_rmse=integrated.rmse,
         integrated_output_path=integrated.output_path,
         integrated_reason=integrated.reason,

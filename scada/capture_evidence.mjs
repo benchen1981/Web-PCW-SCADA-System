@@ -33,32 +33,28 @@ try {
   await page.waitForSelector('#experiment-case');
   const figures = process.argv[2];
   const actual = await page.$eval('#experiment-case', select => select.options.length);
-  if (actual !== 128) throw new Error(`Expected 128 selector options, saw ${actual}`);
-  for (const [name, key] of [
-    ['gradual_up', 'PCW01-01/stationary'],
-    ['gradual_down', 'PCW01-02/stationary'],
-    ['abrupt_up', 'PCW01-03/stationary'],
-    ['abrupt_down', 'PCW01-04/stationary'],
-    ['stationary', 'PCW02-01/stationary'],
-    ['cyclic', 'PCW01-01/cyclic'],
-    ['step_load', 'PCW01-02/step_load'],
-    ['slow_load', 'PCW01-01/slow_load'],
-    ['no_warning', (() => {
-      const miss = archive.experiments.find(c => c.kind === 'gradual' && c.crossing !== null
-        && !c.rows.some(r => r.minute >= 0 && r.minute < c.crossing
-          && r.direction === c.expected && r.forecast !== null));
-      return `${miss.id}/${miss.profile}`;
-    })()],
-  ]) {
+  if (actual !== archive.experiments.length) throw new Error(`Unexpected selector count: ${actual}`);
+  const selectedCases = archive.experiments.length === 96
+    ? ["cyclic", "step", "gradual"].flatMap(profile => ["up", "down"].map(direction => {
+        const item = archive.experiments.find(item => item.profile === profile && item.id.endsWith("-" + direction));
+        return [`96-${profile}-${direction}`, `${item.id}/${item.profile}`];
+      }))
+    : archive.experiments.length === 64
+        ? ["return", "continue"].flatMap(profile => ["up", "down"].map(direction => {
+            const item = archive.experiments.find(item => item.profile === profile && item.id.endsWith(direction + "-" + profile));
+            return ["submission-" + profile + "-" + direction, item.id + "/" + item.profile];
+          }))
+        : [["gradual_up", "PCW01-01/stationary"], ["gradual_down", "PCW01-02/stationary"]];
+  for (const [name, key] of selectedCases) {
     const item = archive.experiments.find(r => `${r.id}/${r.profile}` === key);
     await page.select('#experiment-case', key);
     await page.waitForSelector('.recharts-line-curve');
     const screen = await page.$eval('.scada-workspace', node => node.innerText);
-    const outcome = item.crossing === null ? '首次到限： none' : `首次到限： +${item.crossing} min`;
-    const first = item.rows.find(r => r.minute >= 0 && r.minute < (item.crossing ?? item.duration)
+    const outcome = item.crossing === null ? 'First crossing: none' : `First crossing: +${item.crossing} min`;
+    const first = item.rows.find(r => r.minute >= 0 && (r.decisionMinute ?? r.minute) < (item.crossing ?? item.duration)
       && r.direction === item.expected && r.forecast !== null);
-    const forecast = first ? `首次同向預警： +${first.minute} min / TTL ${first.forecast.toFixed(2)} min`
-      : '首次同向預警： none';
+    const forecast = first ? `First matching trend: +${first.decisionMinute ?? first.minute} min / TTL ${Math.round(first.forecast)} min`
+      : 'First matching trend: none';
     if (!screen.includes(item.tag) || !screen.includes(outcome) || !screen.includes(forecast)
         || !screen.includes(archive.sha256)) throw new Error(`Evidence check failed for ${key}`);
     await page.screenshot({ path: resolve(figures, `scada-${name}.png`), fullPage: true });

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Literal, Optional, Tuple
 
 from app.config.topology import EngineeringLimits
-from app.engine.drift_forecast import PredictionResult
+from app.engine.drift_forecast import PredictionResult, classify_drift_alarms
 
 AlarmType = Literal["HIGH_HIGH", "HIGH", "LOW", "LOW_LOW", "TRIP", "DRIFT", "DRIFT_HI", "DRIFT_HIHI", "DRIFT_LO", "DRIFT_LOLO", "FORECAST", "ERROR"]
 AlarmPriority = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
@@ -229,22 +229,27 @@ class AlarmEngine:
             "LOLO": self._find_open(alarms, s.tag_id, "DRIFT_LOLO"),
         }
         if p.drift_quality_status != "INSUFFICIENT_DATA":
-            target = p.drift_level if p.drift_level in ("HI", "HIHI", "LO", "LOLO") else "NONE"
+            up, down = classify_drift_alarms(
+                p.n_up, -p.n_down if p.n_down is not None else None,
+                p.drift_threshold, p.drift_second_threshold,
+            )
+            target = up if up != "NORMAL" else down
             for level, event in open_levels.items():
                 if event is not None and level != target:
                     self._clear(event, ts)
             if target in ("HI", "HIHI", "LO", "LOLO"):
                 alarm_type: AlarmType = {"HI": "DRIFT_HI", "HIHI": "DRIFT_HIHI", "LO": "DRIFT_LO", "LOLO": "DRIFT_LOLO"}[target]  # type: ignore[assignment]
                 priority: AlarmPriority = "HIGH" if target in ("HIHI", "LOLO") else "MEDIUM"
-                msg = (f"{s.tag_id} {alarm_type}: Avg60={p.base_avg_60:.4f}, "
-                       f"Y={p.drift_y}, X1={p.drift_x1}, X2={p.drift_x2:.4f}, N={p.n10:.4f}")
+                signed_ratio = p.n_up if target.startswith("HI") else -p.n_down
+                msg = (f"{s.tag_id} {alarm_type}: M60={p.base_avg_60:.4f}, "
+                       f"direction ratio={signed_ratio:+.4f}")
                 current = open_levels[target]
                 if current is None:
-                    self._raise(alarms, s, alarm_type, priority, msg, p.n10, ts, "MINUTE_DRIFT_ENGINE")
+                    self._raise(alarms, s, alarm_type, priority, msg, signed_ratio, ts, "MINUTE_DRIFT_ENGINE")
                 elif current.state != "SHELVED":
                     current.message = msg
                     current.value = s.value
-                    current.limit = p.n10
+                    current.limit = signed_ratio
 
         # Trend alarm: independent continuous time-to-limit decision.
         open_fcst = self._find_open(alarms, s.tag_id, "FORECAST")

@@ -79,9 +79,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="PCW Predictive Web SCADA API", version="2.0.0", lifespan=lifespan)
-cors_origins = [origin.strip() for origin in os.environ.get("PCW_CORS_ORIGINS", "").split(",") if origin.strip()]
-if cors_origins:
-    app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 class ControlPayload(BaseModel):
@@ -121,6 +119,8 @@ class PredictionTuningPayload(BaseModel):
     releaseHold: Optional[int] = None
     tagId: Optional[str] = None
     sensorSensitivity: Optional[float] = None
+    driftSecondThreshold: Optional[float] = None
+    forecastMinimumMinutes: Optional[float] = None
 
 
 @app.get("/api/health")
@@ -231,6 +231,13 @@ def get_historian(
     start_ms = int(datetime.fromisoformat(start.replace("Z", "+00:00")).timestamp() * 1000)
     end_ms = int(datetime.fromisoformat(end.replace("Z", "+00:00")).timestamp() * 1000)
     return runtime.historian.query(tag_list, start_ms, end_ms, maxPoints)
+
+
+@app.get("/api/historian/raw")
+def get_raw_historian(tagId: str, start: str, end: str, limit: int = Query(3600, ge=1, le=5000)):
+    start_ms = int(datetime.fromisoformat(start.replace("Z", "+00:00")).timestamp() * 1000)
+    end_ms = int(datetime.fromisoformat(end.replace("Z", "+00:00")).timestamp() * 1000)
+    return runtime.repo.query_raw_history(tagId, start_ms, end_ms, limit)
 
 
 @app.get("/api/predictions")
@@ -351,17 +358,24 @@ def toggle_prediction(payload: PredictionTogglePayload):
 def tune_prediction(payload: PredictionTuningPayload):
     with runtime.lock:
         pcfg = runtime.prediction_config
-        if payload.sensitivity is not None and payload.sensitivity > 0:
-            pcfg["sensitivity"] = float(payload.sensitivity)
+        first = pcfg["sensitivity"] if payload.sensitivity is None else payload.sensitivity
+        second = (pcfg["driftSecondThreshold"] if payload.driftSecondThreshold is None
+                  else payload.driftSecondThreshold)
+        overrides = pcfg["sensorSensitivity"].copy()
+        if payload.tagId is not None:
+            if payload.sensorSensitivity is None:
+                overrides.pop(payload.tagId, None)
+            else:
+                overrides[payload.tagId] = payload.sensorSensitivity
+        if not all(0 < value < second < float("inf") for value in (first, *overrides.values())):
+            raise HTTPException(422, "要求 0 < 第一級偏移門檻 < 第二級偏移門檻，含各測點設定")
+        pcfg.update(sensitivity=first, driftSecondThreshold=second, sensorSensitivity=overrides)
+        if payload.forecastMinimumMinutes in (4.0, 5.0):
+            pcfg["forecastMinimumMinutes"] = float(payload.forecastMinimumMinutes)
         if payload.slopeGatePct is not None and payload.slopeGatePct >= 0:
             pcfg["slopeGatePct"] = float(payload.slopeGatePct)
         if payload.releaseHold is not None and payload.releaseHold >= 0:
             pcfg["releaseHold"] = int(payload.releaseHold)
-        if payload.tagId is not None:
-            if payload.sensorSensitivity is None:
-                pcfg["sensorSensitivity"].pop(payload.tagId, None)
-            elif payload.sensorSensitivity > 0:
-                pcfg["sensorSensitivity"][payload.tagId] = float(payload.sensorSensitivity)
         runtime.evaluate_predictions(record_log=True)
         return pcfg
 
@@ -402,7 +416,7 @@ async def websocket_stream(ws: WebSocket):
         ws_clients.discard(ws)
 
 
-FRONTEND_DIST = (BACKEND_ROOT.parent.parent / "scada" / "dist").resolve()
+FRONTEND_DIST = BACKEND_ROOT.parent / "frontend" / "dist"
 if FRONTEND_DIST.exists():
     assets_dir = FRONTEND_DIST / "assets"
     if assets_dir.exists():
@@ -410,9 +424,7 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{full_path:path}")
     def spa_fallback(full_path: str):
-        if full_path == "api" or full_path.startswith("api/"):
-            raise HTTPException(status_code=404, detail="API endpoint not found")
-        candidate = (FRONTEND_DIST / full_path).resolve()
-        if full_path and candidate.is_relative_to(FRONTEND_DIST) and candidate.is_file():
+        candidate = FRONTEND_DIST / full_path
+        if full_path and candidate.is_file():
             return FileResponse(candidate)
         return FileResponse(FRONTEND_DIST / "index.html")
